@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +35,23 @@ void main() {
     expect(game.best, 100);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(KafilaGame.bestKey), 100);
+  });
+
+  test('every obstacle row leaves at least one lane open', () {
+    final rng = Random(7);
+    for (var i = 0; i < 5000; i++) {
+      final lanes = KafilaGame.pickRowLanes(rng, i.toDouble());
+      expect(lanes, isNotEmpty);
+      expect(lanes.length, lessThan(KafilaGame.laneCount));
+      expect(lanes.toSet().length, lanes.length);
+    }
+  });
+
+  test('no double rows before the warm-up score', () {
+    final rng = Random(3);
+    for (var i = 0; i < 2000; i++) {
+      expect(KafilaGame.pickRowLanes(rng, 50), hasLength(1));
+    }
   });
 
   test('lower score does not overwrite stored best', () async {

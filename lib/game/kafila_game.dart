@@ -4,47 +4,66 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'sprites.dart';
 
 /// Kafila Run — an original 3-lane endless runner.
 ///
 /// Theme is a generic street-march / protest-satire setting (a real-world
-/// public theme). All visuals here are original: drawn shapes plus generic
-/// system emoji. No third-party sprites, characters, or branding are used.
-class KafilaGame extends FlameGame with DragCallbacks {
+/// public theme). All visuals are original vector drawings (see sprites.dart).
+/// No third-party sprites, characters, or branding are used.
+class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
   KafilaGame();
 
   static const int laneCount = 3;
-  static const double _baseSpeed = 260; // px/s obstacles fall
-  static const double _spawnEveryStart = 1.05; // seconds
   static const String bestKey = 'best_score';
+  static const int _baseFollowers = 3;
+  static const int _maxFollowers = 7;
 
   final Random _rng = Random();
   SharedPreferences? _prefs;
 
   late Runner runner;
-  double _speed = _baseSpeed;
+  final List<Follower> _followers = [];
+
+  /// World scroll speed in px/s, shared by the road and every obstacle.
+  double speed = 0;
   double _spawnTimer = 0;
-  double _spawnEvery = _spawnEveryStart;
   double score = 0;
   int best = 0;
+  bool newBest = false;
   bool running = false;
+  bool _over = false;
 
-  // Lane center x positions, computed from size.
-  List<double> get laneX {
-    final w = size.x;
-    return [w * 0.25, w * 0.5, w * 0.75];
-  }
+  /// Seconds of screen shake left after a crash.
+  double _shake = 0;
 
-  double get groundY => size.y - 150;
+  // --- layout, all derived from screen size ---
+  double get roadLeft => size.x * 0.11;
+  double get roadRight => size.x * 0.89;
+  double get laneWidth => (roadRight - roadLeft) / laneCount;
+  List<double> get laneX =>
+      [for (var i = 0; i < laneCount; i++) roadLeft + laneWidth * (i + 0.5)];
+  double get groundY => size.y * 0.74;
+  double get figureHeight => min(laneWidth * 0.95, size.y * 0.13);
+  double get followerGap => figureHeight * 0.72;
 
-  // --- drag handling (swipe) ---
+  double get _baseSpeed => size.y * 0.5;
+  double get _maxSpeed => size.y * 1.35;
+
+  /// The road keeps rolling slowly behind the menus so the screen is never
+  /// static, and freezes once the march is stopped.
+  double get scrollSpeed => running ? speed : (_over ? 0 : _baseSpeed * 0.45);
+
+  // --- input ---
   Vector2? _dragStart;
 
   @override
   void onDragStart(DragStartEvent event) {
     super.onDragStart(event);
-    _dragStart = event.localPosition.clone();
+    _dragStart = event.canvasPosition.clone();
   }
 
   @override
@@ -57,31 +76,58 @@ class KafilaGame extends FlameGame with DragCallbacks {
   void onDragUpdate(DragUpdateEvent event) {
     super.onDragUpdate(event);
     if (!running || _dragStart == null) return;
-    final cur = event.canvasEndPosition;
-    final delta = cur - _dragStart!;
-    const threshold = 36.0;
+    final delta = event.canvasEndPosition - _dragStart!;
+    const threshold = 30.0;
     if (delta.x.abs() > delta.y.abs()) {
       if (delta.x > threshold) {
-        runner.moveLane(1);
-        _dragStart = null;
+        _move(1);
       } else if (delta.x < -threshold) {
-        runner.moveLane(-1);
-        _dragStart = null;
+        _move(-1);
       }
     } else if (delta.y < -threshold) {
-      runner.jump();
-      _dragStart = null;
+      _jump();
     }
   }
 
+  /// Tap fallback for players who don't swipe: left/right third changes
+  /// lane, middle third hops.
+  @override
+  void onTapUp(TapUpEvent event) {
+    super.onTapUp(event);
+    if (!running) return;
+    final x = event.canvasPosition.x;
+    if (x < size.x / 3) {
+      _move(-1);
+    } else if (x > size.x * 2 / 3) {
+      _move(1);
+    } else {
+      _jump();
+    }
+  }
+
+  void _move(int dir) {
+    _dragStart = null;
+    if (runner.moveLane(dir)) _buzz(HapticFeedback.selectionClick);
+  }
+
+  void _jump() {
+    _dragStart = null;
+    runner.jump();
+  }
+
+  // --- lifecycle ---
+
   void startGame() {
-    // reset
     children.whereType<Obstacle>().toList().forEach(remove);
-    _speed = _baseSpeed;
-    _spawnEvery = _spawnEveryStart;
-    _spawnTimer = 0;
+    speed = _baseSpeed;
+    _spawnTimer = 1.2; // a moment to get going before the first row
+
     score = 0;
+    newBest = false;
+    _over = false;
+    _shake = 0;
     runner.resetTo(1);
+    _setFollowers(_baseFollowers);
     running = true;
     overlays.remove('start');
     overlays.remove('gameover');
@@ -90,19 +136,28 @@ class KafilaGame extends FlameGame with DragCallbacks {
 
   void gameOver() {
     running = false;
+    _over = true;
+    _shake = 0.35;
     final s = score.floor();
-    if (s > best) {
+    newBest = s > best;
+    if (newBest) {
       best = s;
       _prefs?.setInt(bestKey, best); // fire-and-forget; best stays in memory
     }
+    _buzz(HapticFeedback.heavyImpact);
     overlays.remove('hud');
     overlays.add('gameover');
   }
 
   @override
+  Color backgroundColor() => Palette.sidewalk;
+
+  @override
   Future<void> onLoad() async {
+    add(Street());
     runner = Runner();
     add(runner);
+    _setFollowers(_baseFollowers);
     try {
       _prefs = await SharedPreferences.getInstance();
       best = _prefs!.getInt(bestKey) ?? 0;
@@ -114,47 +169,162 @@ class KafilaGame extends FlameGame with DragCallbacks {
   @override
   void update(double dt) {
     super.update(dt);
+    if (_shake > 0) _shake = max(0, _shake - dt);
     if (!running) return;
 
     score += dt * 10;
-    _speed += dt * 7; // ramp difficulty
-    _spawnEvery = max(0.45, _spawnEveryStart - score / 900);
+    speed = min(_maxSpeed, speed + size.y * 0.012 * dt);
+    _setFollowers(min(_maxFollowers, _baseFollowers + score ~/ 150));
 
-    _spawnTimer += dt;
-    if (_spawnTimer >= _spawnEvery) {
-      _spawnTimer = 0;
-      _spawnObstacle();
+    _spawnTimer -= dt;
+    if (_spawnTimer <= 0) {
+      _spawnRow();
+      // Rows arrive at a steady distance apart, a little closer over time.
+      final gap = max(figureHeight * 2.4, size.y * (0.42 - score / 6000));
+      _spawnTimer = gap / speed;
     }
   }
 
-  void _spawnObstacle() {
-    final lane = _rng.nextInt(laneCount);
-    final isLow = _rng.nextBool(); // low = jumpable barricade
-    add(Obstacle(lane: lane, isLow: isLow, fallSpeed: _speed));
+  @override
+  void render(Canvas canvas) {
+    if (_shake > 0) {
+      final m = _shake * 22;
+      canvas.save();
+      canvas.translate((_rng.nextDouble() - 0.5) * m, (_rng.nextDouble() - 0.5) * m);
+      super.render(canvas);
+      canvas.restore();
+    } else {
+      super.render(canvas);
+    }
+  }
+
+  /// One row of obstacles. At least one lane is always left open, and
+  /// double rows only appear once the player has warmed up.
+  void _spawnRow() {
+    for (final lane in pickRowLanes(_rng, score)) {
+      add(Obstacle(lane: lane, isLow: _rng.nextDouble() < 0.45));
+    }
+  }
+
+  @visibleForTesting
+  static List<int> pickRowLanes(Random rng, double score) {
+    final lanes = List<int>.generate(laneCount, (i) => i)..shuffle(rng);
+    final count = (score > 120 && rng.nextDouble() < 0.35) ? 2 : 1;
+    return lanes.take(count).toList();
+  }
+
+  void _setFollowers(int n) {
+    while (_followers.length > n) {
+      _followers.removeLast().removeFromParent();
+    }
+    while (_followers.length < n) {
+      final f = Follower(_followers.length, _rng.nextInt(Palette.skinTones.length));
+      _followers.add(f);
+      add(f);
+    }
+  }
+
+  double followerTargetX(int index) =>
+      index == 0 ? runner.position.x : _followers[index - 1].position.x;
+
+  static void _buzz(Future<void> Function() haptic) {
+    try {
+      haptic().catchError((_) {});
+    } catch (_) {
+      // no platform binding (tests) — skip haptics
+    }
   }
 }
 
-/// The player — an original drawn capsule with a generic emoji marker.
+/// Road, sidewalks, curbs and street lamps, scrolling with the march.
+class Street extends Component with HasGameReference<KafilaGame> {
+  Street() : super(priority: -10);
+
+  double _offset = 0;
+
+  @override
+  void update(double dt) {
+    _offset += game.scrollSpeed * dt;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final g = game;
+    final w = g.size.x, h = g.size.y;
+    final left = g.roadLeft, right = g.roadRight;
+
+    // Sidewalk paving seams.
+    final seam = Paint()
+      ..color = Palette.sidewalkSeam
+      ..strokeWidth = 2;
+    const tile = 46.0;
+    for (var y = (_offset % tile) - tile; y < h; y += tile) {
+      canvas.drawLine(Offset(0, y), Offset(left, y), seam);
+      canvas.drawLine(Offset(right, y), Offset(w, y), seam);
+    }
+
+    // Asphalt.
+    canvas.drawRect(Rect.fromLTRB(left, 0, right, h), Paint()..color = Palette.asphalt);
+
+    // Painted curbs.
+    const curbW = 7.0, block = 34.0;
+    var i = 0;
+    for (var y = (_offset % (block * 2)) - block * 2; y < h; y += block, i++) {
+      final c = i.isEven ? Palette.curbA : Palette.curbB;
+      final p = Paint()..color = c;
+      canvas.drawRect(Rect.fromLTWH(left - curbW, y, curbW, block), p);
+      canvas.drawRect(Rect.fromLTWH(right, y, curbW, block), p);
+    }
+
+    // Lane dashes.
+    final dash = Paint()..color = Palette.laneDash;
+    const dashLen = 38.0, dashGap = 34.0;
+    for (var l = 1; l < KafilaGame.laneCount; l++) {
+      final x = left + g.laneWidth * l;
+      for (var y = (_offset % (dashLen + dashGap)) - dashLen - dashGap; y < h; y += dashLen + dashGap) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(x - 2.5, y, 5, dashLen), const Radius.circular(2.5)),
+          dash,
+        );
+      }
+    }
+
+    // Street lamps on both sidewalks.
+    const lampGap = 260.0;
+    for (var y = (_offset % lampGap) - lampGap; y < h + lampGap; y += lampGap) {
+      for (final x in [left * 0.42, w - left * 0.42]) {
+        canvas.drawCircle(Offset(x, y), left * 0.32, Paint()..color = Palette.lampGlow);
+        canvas.drawCircle(Offset(x, y), 3.5, Paint()..color = Palette.lampBulb);
+      }
+    }
+
+    // Soft fade at the top so obstacles emerge rather than pop in.
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, h * 0.16),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xCC15181B), Color(0x0015181B)],
+        ).createShader(Rect.fromLTWH(0, 0, w, h * 0.16)),
+    );
+  }
+}
+
+/// The march leader. Position is the feet centre.
 class Runner extends PositionComponent with HasGameReference<KafilaGame> {
-  Runner() : super(size: Vector2(64, 86), anchor: Anchor.center);
+  Runner() : super(anchor: Anchor.bottomCenter, priority: 5);
 
   int lane = 1;
   double _targetX = 0;
   bool jumping = false;
   double _jumpT = 0;
-  static const double _jumpDur = 0.55;
-
-  final _text = TextComponent(
-    text: '✊',
-    anchor: Anchor.center,
-    textRenderer: TextPaint(style: const TextStyle(fontSize: 40)),
-  );
+  double _clock = 0;
+  double lift = 0;
+  static const double _jumpDur = 0.6;
 
   @override
-  Future<void> onLoad() async {
-    add(_text);
-    resetTo(1);
-  }
+  Future<void> onLoad() async => resetTo(1);
 
   void resetTo(int l) {
     lane = l;
@@ -162,11 +332,16 @@ class Runner extends PositionComponent with HasGameReference<KafilaGame> {
     position = Vector2(_targetX, game.groundY);
     jumping = false;
     _jumpT = 0;
+    lift = 0;
   }
 
-  void moveLane(int dir) {
-    lane = (lane + dir).clamp(0, KafilaGame.laneCount - 1);
+  /// Returns true when the lane actually changed.
+  bool moveLane(int dir) {
+    final next = (lane + dir).clamp(0, KafilaGame.laneCount - 1);
+    if (next == lane) return false;
+    lane = next;
     _targetX = game.laneX[lane];
+    return true;
   }
 
   void jump() {
@@ -180,85 +355,98 @@ class Runner extends PositionComponent with HasGameReference<KafilaGame> {
     super.onGameResize(size);
     if (isMounted) {
       _targetX = game.laneX[lane];
-    }
-  }
-
-  @override
-  void update(double dt) {
-    super.update(dt);
-    _text.position = size / 2;
-    // smooth lane slide
-    position.x += (_targetX - position.x) * min(1, dt * 14);
-
-    if (jumping) {
-      _jumpT += dt;
-      final p = (_jumpT / _jumpDur).clamp(0.0, 1.0);
-      // parabola hop
-      final lift = sin(p * pi) * 70;
-      position.y = game.groundY - lift;
-      if (_jumpT >= _jumpDur) {
-        jumping = false;
-        position.y = game.groundY;
-      }
-    } else {
       position.y = game.groundY;
     }
   }
 
   @override
+  void update(double dt) {
+    super.update(dt);
+    if (game.scrollSpeed > 0) _clock += dt;
+    position.x += (_targetX - position.x) * min(1, dt * 16);
+    position.y = game.groundY;
+
+    if (jumping) {
+      _jumpT += dt;
+      final p = (_jumpT / _jumpDur).clamp(0.0, 1.0);
+      lift = sin(p * pi) * game.figureHeight * 0.75;
+      if (_jumpT >= _jumpDur) {
+        jumping = false;
+        lift = 0;
+      }
+    }
+  }
+
+  @override
   void render(Canvas canvas) {
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      const Radius.circular(18),
-    );
-    canvas.drawRRect(rect, Paint()..color = const Color(0xFF2A9D8F));
-    canvas.drawRRect(
-      rect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF14746B),
-    );
-    super.render(canvas);
+    // Drawn in game coordinates; undo the component's own transform.
+    canvas.save();
+    canvas.translate(-position.x + size.x * anchor.x, -position.y + size.y * anchor.y);
+    drawMarcher(canvas, Offset(position.x, position.y), game.figureHeight,
+        t: _clock, skin: Palette.skinTones[0], leader: true, lift: lift);
+    canvas.restore();
   }
 }
 
-/// An obstacle — original drawn block with a generic emoji marker.
-/// `isLow` obstacles can be cleared by jumping; tall ones must be dodged.
-class Obstacle extends PositionComponent with HasGameReference<KafilaGame> {
-  Obstacle({required this.lane, required this.isLow, required this.fallSpeed})
-      : super(anchor: Anchor.center);
+/// A marcher trailing the leader. Purely visual; the kafila grows with score.
+class Follower extends PositionComponent with HasGameReference<KafilaGame> {
+  // Lower on screen means nearer the viewer, so later followers draw on top.
+  Follower(this.index, this.skinIndex) : super(priority: 6 + index);
 
-  final int lane;
-  final bool isLow;
-  final double fallSpeed;
-  bool _scored = false;
-
-  late final TextComponent _marker;
+  final int index;
+  final int skinIndex;
+  double _clock = 0;
 
   @override
   Future<void> onLoad() async {
-    size = isLow ? Vector2(72, 46) : Vector2(72, 92);
-    position = Vector2(game.laneX[lane], -size.y);
-    _marker = TextComponent(
-      text: isLow ? '🚧' : '👮',
-      anchor: Anchor.center,
-      position: size / 2,
-      textRenderer: TextPaint(style: TextStyle(fontSize: isLow ? 30 : 40)),
-    );
-    add(_marker);
+    position = Vector2(game.followerTargetX(index), _y);
+    _clock = index * 0.37; // out of step with each other
+  }
+
+  double get _y => game.groundY + game.followerGap * (index + 1);
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (game.scrollSpeed > 0) _clock += dt;
+    final tx = game.followerTargetX(index);
+    position.x += (tx - position.x) * min(1, dt * 9);
+    position.y = _y;
+  }
+
+  @override
+  void render(Canvas canvas) {
+    canvas.save();
+    canvas.translate(-position.x, -position.y);
+    drawMarcher(canvas, Offset(position.x, position.y), game.figureHeight * 0.88,
+        t: _clock, skin: Palette.skinTones[skinIndex]);
+    canvas.restore();
+  }
+}
+
+/// An obstacle walking down the road. `isLow` barricades can be hopped;
+/// officers must be dodged. Position is the feet centre.
+class Obstacle extends PositionComponent with HasGameReference<KafilaGame> {
+  Obstacle({required this.lane, required this.isLow}) : super(priority: 3);
+
+  final int lane;
+  final bool isLow;
+  late final Color _skin;
+  double _clock = 0;
+
+  @override
+  Future<void> onLoad() async {
+    _skin = Palette.skinTones[Random().nextInt(Palette.skinTones.length)];
+    position = Vector2(game.laneX[lane], -game.figureHeight * 0.2);
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    position.y += fallSpeed * dt;
-
-    // passed the runner -> count as dodged
-    if (!_scored && position.y > game.groundY + 60) {
-      _scored = true;
-    }
-    if (position.y > game.size.y + size.y) {
+    if (!game.running) return; // world freezes once the march is stopped
+    _clock += dt;
+    position.y += game.speed * dt;
+    if (position.y > game.size.y + game.figureHeight * 1.5) {
       removeFromParent();
       return;
     }
@@ -268,24 +456,27 @@ class Obstacle extends PositionComponent with HasGameReference<KafilaGame> {
   void _checkHit() {
     final r = game.runner;
     if (r.lane != lane) return;
-    // vertical overlap at the runner band
     final dy = (position.y - r.position.y).abs();
-    final hitBand = (size.y / 2 + r.size.y / 2) - 18;
-    if (dy < hitBand) {
-      // a jump clears LOW obstacles only
-      if (isLow && r.jumping) return;
+    final reach = game.figureHeight * (isLow ? 0.3 : 0.4);
+    if (dy < reach) {
+      // A hop clears barricades, but only once the runner is off the ground.
+      if (isLow && r.lift > game.figureHeight * 0.18) return;
       game.gameOver();
     }
   }
 
   @override
   void render(Canvas canvas) {
-    final color = isLow ? const Color(0xFFF4A261) : const Color(0xFFE63946);
-    final rect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      const Radius.circular(12),
-    );
-    canvas.drawRRect(rect, Paint()..color = color);
-    super.render(canvas);
+    canvas.save();
+    canvas.translate(-position.x, -position.y);
+    final h = game.figureHeight;
+    final feet = Offset(position.x, position.y);
+    if (isLow) {
+      final w = game.laneWidth * 0.78;
+      drawBarricade(canvas, Rect.fromLTWH(feet.dx - w / 2, feet.dy - h * 0.42, w, h * 0.42));
+    } else {
+      drawOfficer(canvas, feet, h, t: _clock, skin: _skin);
+    }
+    canvas.restore();
   }
 }

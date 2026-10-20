@@ -48,3 +48,6 @@ app.*.map.json
 key.properties
 *.jks
 *.keystore
+
+# Playwright MCP snapshots (contain account emails)
+.playwright-mcp/

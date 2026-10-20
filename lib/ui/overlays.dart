@@ -2,7 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../game/kafila_game.dart';
 
-const _orange = Color(0xFFE85D04);
+const _orange = Color(0xFFEE7205);
+const _teal = Color(0xFF5CC2B5);
+const _ink = Color(0xFFF2EEE8);
+const _muted = Color(0xFFB9BEC2);
+
+/// Fredoka is a variable font, so weight is set through the `wght` axis.
+TextStyle fredoka(double size, {double weight = 500, Color color = _ink}) =>
+    TextStyle(
+      fontFamily: 'Fredoka',
+      fontSize: size,
+      color: color,
+      fontWeight: FontWeight.values[((weight ~/ 100) - 1).clamp(0, 8)],
+      fontVariations: [FontVariation('wght', weight)],
+      height: 1.15,
+    );
 
 class StartOverlay extends StatelessWidget {
   const StartOverlay({super.key, required this.game});
@@ -10,19 +24,29 @@ class StartOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
-      children: [
-        const Text('✊ KAFILA RUN',
-            style: TextStyle(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.white)),
-        const SizedBox(height: 10),
-        const Text('Dodge the line. Keep the march going.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, color: Colors.white70)),
-        const SizedBox(height: 22),
-        const _How(),
-        const SizedBox(height: 26),
-        _PlayButton(label: 'START', onTap: game.startGame),
-      ],
+    return _Scrim(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset('assets/icon/icon.png', width: 88, height: 88),
+          ),
+          const SizedBox(height: 16),
+          Text('KAFILA RUN', style: fredoka(44, weight: 700)),
+          const SizedBox(height: 6),
+          Text('Dodge the line. Keep the march going.',
+              textAlign: TextAlign.center, style: fredoka(17, weight: 400, color: _muted)),
+          if (game.best > 0) ...[
+            const SizedBox(height: 10),
+            Text('Best  ${game.best}', style: fredoka(16, weight: 600, color: _orange)),
+          ],
+          const SizedBox(height: 22),
+          const _HowToCard(),
+          const SizedBox(height: 26),
+          _PlayButton(label: 'START', onTap: game.startGame),
+        ],
+      ),
     );
   }
 }
@@ -33,18 +57,31 @@ class GameOverOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
-      children: [
-        const Text('STOPPED 👮',
-            style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Colors.white)),
-        const SizedBox(height: 16),
-        Text('Score  ${game.score.floor()}',
-            style: const TextStyle(fontSize: 22, color: Colors.white)),
-        Text('Best  ${game.best}',
-            style: const TextStyle(fontSize: 16, color: Colors.white54)),
-        const SizedBox(height: 26),
-        _PlayButton(label: 'RUN AGAIN', onTap: game.startGame),
-      ],
+    return _Scrim(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('MARCH STOPPED', style: fredoka(34, weight: 700)),
+          const SizedBox(height: 20),
+          Text('${game.score.floor()}', style: fredoka(72, weight: 700, color: _orange)),
+          Text('metres marched', style: fredoka(16, color: _muted)),
+          const SizedBox(height: 14),
+          if (game.newBest)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: _teal.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _teal),
+              ),
+              child: Text('NEW BEST!', style: fredoka(15, weight: 600, color: _teal)),
+            )
+          else
+            Text('Best  ${game.best}', style: fredoka(18, color: _muted)),
+          const SizedBox(height: 30),
+          _PlayButton(label: 'RUN AGAIN', onTap: game.startGame),
+        ],
+      ),
     );
   }
 }
@@ -56,10 +93,10 @@ class HudOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Align(
+          alignment: Alignment.topCenter,
           child: _ScoreTicker(game: game),
         ),
       ),
@@ -67,7 +104,8 @@ class HudOverlay extends StatelessWidget {
   }
 }
 
-/// Rebuilds ~30fps to show the live score without coupling to Flame's render.
+/// Rebuilds every frame while running to show the live score without
+/// coupling to Flame's render.
 class _ScoreTicker extends StatefulWidget {
   const _ScoreTicker({required this.game});
   final KafilaGame game;
@@ -78,55 +116,95 @@ class _ScoreTicker extends StatefulWidget {
 class _ScoreTickerState extends State<_ScoreTicker> {
   @override
   Widget build(BuildContext context) {
-    // schedule a rebuild next frame while running
     if (widget.game.running) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.black.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(24),
       ),
-      child: Text('${widget.game.score.floor()}',
-          style: const TextStyle(
-              fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${widget.game.score.floor()}',
+              style: fredoka(30, weight: 700).copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+          if (widget.game.best > 0) ...[
+            const SizedBox(width: 12),
+            Text('BEST ${widget.game.best}', style: fredoka(13, weight: 500, color: _muted)),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _How extends StatelessWidget {
-  const _How();
+class _HowToCard extends StatelessWidget {
+  const _HowToCard();
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      child: const Column(
+        children: [
+          _HowRow(icon: Icons.swap_horiz_rounded, text: 'Swipe or tap the sides to change lane'),
+          SizedBox(height: 10),
+          _HowRow(icon: Icons.keyboard_double_arrow_up_rounded, text: 'Swipe up or tap the middle to hop barricades'),
+          SizedBox(height: 10),
+          _HowRow(icon: Icons.shield_outlined, text: 'Officers can\'t be hopped. Dodge them'),
+        ],
+      ),
+    );
+  }
+}
+
+class _HowRow extends StatelessWidget {
+  const _HowRow({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    return Row(
       children: [
-        Text('⬅️ swipe ➡️   change lane',
-            style: TextStyle(color: Colors.white70, fontSize: 14)),
-        SizedBox(height: 6),
-        Text('⬆️ swipe up   hop over 🚧',
-            style: TextStyle(color: Colors.white70, fontSize: 14)),
-        SizedBox(height: 6),
-        Text('👮 can’t be jumped — dodge it',
-            style: TextStyle(color: Colors.white70, fontSize: 14)),
+        Icon(icon, color: _orange, size: 26),
+        const SizedBox(width: 14),
+        Expanded(child: Text(text, style: fredoka(15, weight: 400))),
       ],
     );
   }
 }
 
-class _Panel extends StatelessWidget {
-  const _Panel({required this.children});
-  final List<Widget> children;
+/// Darkens the live street behind a menu, keeping the scene visible.
+class _Scrim extends StatelessWidget {
+  const _Scrim({required this.child});
+  final Widget child;
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xCC1D1D1D),
-      alignment: Alignment.center,
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xE615181B), Color(0xB315181B), Color(0x3315181B)],
+          stops: [0, 0.55, 0.8],
+        ),
+      ),
+      alignment: const Alignment(0, -0.62),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: child,
+        ),
       ),
     );
   }
@@ -138,16 +216,20 @@ class _PlayButton extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onTap,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _orange,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-        textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+    return SizedBox(
+      width: 240,
+      height: 62,
+      child: ElevatedButton(
+        onPressed: onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _orange,
+          foregroundColor: Colors.white,
+          elevation: 6,
+          shadowColor: _orange.withValues(alpha: 0.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(31)),
+        ),
+        child: Text(label, style: fredoka(24, weight: 700, color: Colors.white)),
       ),
-      child: Text(label),
     );
   }
 }
