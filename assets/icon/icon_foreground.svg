@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F48C06"/>
+      <stop offset="1" stop-color="#E85D04"/>
+    </linearGradient>
+  </defs>
+  
+  <g id="fg" transform="translate(512 512) scale(0.72) translate(-512 -540)">
+    <!-- road in perspective -->
+    <polygon points="430,200 594,200 860,900 164,900" fill="#264653"/>
+    <!-- lane dashes -->
+    <g fill="#F4F1DE" opacity="0.85">
+      <polygon points="482,240 492,240 468,330 452,330"/>
+      <polygon points="532,240 542,240 572,330 556,330"/>
+      <polygon points="440,400 458,400 424,520 400,520"/>
+      <polygon points="566,400 584,400 624,520 600,520"/>
+    </g>
+    <!-- obstacle -->
+    <rect x="566" y="300" width="70" height="44" rx="10" fill="#F4A261"/>
+    <!-- runner capsule -->
+    <rect x="404" y="520" width="216" height="290" rx="64" fill="#2A9D8F" stroke="#14746B" stroke-width="14"/>
+    <!-- raised arm + fist -->
+    <rect x="482" y="400" width="60" height="150" rx="30" fill="#F4F1DE"/>
+    <rect x="462" y="360" width="100" height="96" rx="34" fill="#F4F1DE"/>
+    <!-- speed lines -->
+    <g stroke="#F4F1DE" stroke-width="18" stroke-linecap="round" opacity="0.9">
+      <line x1="330" y1="600" x2="250" y2="600"/>
+      <line x1="345" y1="670" x2="230" y2="670"/>
+      <line x1="330" y1="740" x2="260" y2="740"/>
+    </g>
+  </g>
+</svg>
