@@ -1,4 +1,4 @@
-package com.kafilarun.kafila_run
+package com.kafilarun.game
 
 import io.flutter.embedding.android.FlutterActivity
 

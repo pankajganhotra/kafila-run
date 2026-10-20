@@ -4,6 +4,7 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Kafila Run — an original 3-lane endless runner.
 ///
@@ -16,8 +17,10 @@ class KafilaGame extends FlameGame with DragCallbacks {
   static const int laneCount = 3;
   static const double _baseSpeed = 260; // px/s obstacles fall
   static const double _spawnEveryStart = 1.05; // seconds
+  static const String bestKey = 'best_score';
 
   final Random _rng = Random();
+  SharedPreferences? _prefs;
 
   late Runner runner;
   double _speed = _baseSpeed;
@@ -87,7 +90,11 @@ class KafilaGame extends FlameGame with DragCallbacks {
 
   void gameOver() {
     running = false;
-    best = max(best, score.floor());
+    final s = score.floor();
+    if (s > best) {
+      best = s;
+      _prefs?.setInt(bestKey, best); // fire-and-forget; best stays in memory
+    }
     overlays.remove('hud');
     overlays.add('gameover');
   }
@@ -96,6 +103,12 @@ class KafilaGame extends FlameGame with DragCallbacks {
   Future<void> onLoad() async {
     runner = Runner();
     add(runner);
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      best = _prefs!.getInt(bestKey) ?? 0;
+    } catch (_) {
+      // storage unavailable — play on with an in-memory best
+    }
   }
 
   @override
