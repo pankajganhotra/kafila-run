@@ -6,6 +6,7 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.github.triplet.play")
 }
 
 val keystoreProperties = Properties()
@@ -69,4 +70,19 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// gradle-play-publisher: uploads the signed AAB to Google Play.
+// Service-account JSON path comes from env PLAY_SERVICE_ACCOUNT_JSON
+// (a file path; in CI it's written from the PLAY_SERVICE_ACCOUNT secret).
+play {
+    val saPath = System.getenv("PLAY_SERVICE_ACCOUNT_JSON")
+    if (saPath != null) {
+        serviceAccountCredentials.set(file(saPath))
+    }
+    track.set("internal")
+    defaultToAppBundles.set(true)
+    // First release must be created manually in Play Console; after that,
+    // set releaseStatus to COMPLETED. Keep DRAFT until the listing exists.
+    releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.DRAFT)
 }
