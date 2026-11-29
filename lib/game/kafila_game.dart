@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/play_games.dart';
 import 'sprites.dart';
 
 /// Kafila Run — an original 3-lane endless runner.
@@ -144,6 +145,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
       best = s;
       _prefs?.setInt(bestKey, best); // fire-and-forget; best stays in memory
     }
+    PlayGames.instance.submitRun(s); // fire-and-forget; never blocks play
     _buzz(HapticFeedback.heavyImpact);
     overlays.remove('hud');
     overlays.add('gameover');
@@ -158,6 +160,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     runner = Runner();
     add(runner);
     _setFollowers(_baseFollowers);
+    PlayGames.instance.signIn(); // silent, optional
     try {
       _prefs = await SharedPreferences.getInstance();
       best = _prefs!.getInt(bestKey) ?? 0;

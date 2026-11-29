@@ -6,6 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:kafila_run/game/kafila_game.dart';
 import 'package:kafila_run/main.dart';
+import 'package:kafila_run/services/play_games.dart';
+
+class _FakePlayGames extends NoopPlayGames {
+  final submitted = <int>[];
+  @override
+  Future<void> submitRun(int distance) async => submitted.add(distance);
+}
 
 KafilaGame _headlessGame() {
   final game = KafilaGame();
@@ -64,5 +71,16 @@ void main() {
     expect(game.best, 42);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(KafilaGame.bestKey), 42);
+  });
+
+  test('every finished run is submitted to Play Games', () async {
+    final fake = _FakePlayGames();
+    PlayGames.instance = fake;
+    final game = _headlessGame();
+    await game.onLoad();
+    game.score = 321.9;
+    game.gameOver();
+    expect(fake.submitted, [321]);
+    PlayGames.instance = NoopPlayGames();
   });
 }

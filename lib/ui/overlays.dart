@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../game/kafila_game.dart';
+import '../services/play_games.dart';
+import '../services/play_games_ids.dart';
 
 const _orange = Color(0xFFEE7205);
 const _teal = Color(0xFF5CC2B5);
@@ -45,6 +47,7 @@ class StartOverlay extends StatelessWidget {
           const _HowToCard(),
           const SizedBox(height: 26),
           _PlayButton(label: 'START', onTap: game.startGame),
+          const _GamesButtons(),
         ],
       ),
     );
@@ -80,6 +83,7 @@ class GameOverOverlay extends StatelessWidget {
             Text('Best  ${game.best}', style: fredoka(18, color: _muted)),
           const SizedBox(height: 30),
           _PlayButton(label: 'RUN AGAIN', onTap: game.startGame),
+          const _GamesButtons(),
         ],
       ),
     );
@@ -229,6 +233,33 @@ class _PlayButton extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(31)),
         ),
         child: Text(label, style: fredoka(24, weight: 700, color: Colors.white)),
+      ),
+    );
+  }
+}
+
+/// Leaderboard and achievements shortcuts; hidden until Play Games is set up.
+class _GamesButtons extends StatelessWidget {
+  const _GamesButtons();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!PlayGamesIds.configured) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: PlayGames.instance.showLeaderboard,
+            child: Text('LEADERBOARD', style: fredoka(14, weight: 600, color: _teal)),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: PlayGames.instance.showAchievements,
+            child: Text('ACHIEVEMENTS', style: fredoka(14, weight: 600, color: _teal)),
+          ),
+        ],
       ),
     );
   }
