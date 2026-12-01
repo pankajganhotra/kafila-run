@@ -17,7 +17,7 @@ on:
 
 jobs:
   android:
-    uses: pankajganhotra/apps-infra/.github/workflows/android-release.yml@tvca-22-new-upload-keys  # switch to @main once merged
+    uses: pankajganhotra/tvc-core/.github/workflows/android-release.yml@tvca-22-new-upload-keys  # switch to @main once merged
     with:
       package-name: com.kafilarun.game
       framework: flutter
