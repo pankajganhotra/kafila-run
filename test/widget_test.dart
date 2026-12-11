@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,7 @@ class _FakeAds extends NoopAds {
 
 KafilaGame _headlessGame() {
   final game = KafilaGame();
+  game.onGameResize(Vector2(400, 800));
   for (final name in ['start', 'hud', 'gameover']) {
     game.overlays.addEntry(name, (_, _) => const SizedBox());
   }
