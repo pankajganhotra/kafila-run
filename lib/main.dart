@@ -1,14 +1,19 @@
+// ignore_for_file: deprecated_member_use -- flutter/material.dart deprecated in newest Flutter; migrate to material_ui separately
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flame/game.dart';
 
 import 'game/kafila_game.dart';
+import 'services/ads.dart';
 import 'ui/overlays.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const KafilaApp());
+  // Consent + ad SDK start after the first frame; the game never waits on them.
+  Ads.instance = AdMobAds();
+  Ads.instance.init();
 }
 
 class KafilaApp extends StatelessWidget {

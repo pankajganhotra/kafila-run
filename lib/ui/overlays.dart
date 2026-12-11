@@ -1,6 +1,9 @@
+// ignore_for_file: deprecated_member_use -- flutter/material.dart deprecated in newest Flutter; migrate to material_ui separately
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../game/kafila_game.dart';
+import '../services/ads.dart';
 import '../services/play_games.dart';
 import '../services/play_games_ids.dart';
 
@@ -26,6 +29,13 @@ class StartOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(children: [
+      Positioned.fill(child: _startMenu()),
+      const Positioned(left: 0, right: 0, bottom: 0, child: _MenuBanner()),
+    ]);
+  }
+
+  Widget _startMenu() {
     return _Scrim(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -54,9 +64,28 @@ class StartOverlay extends StatelessWidget {
   }
 }
 
-class GameOverOverlay extends StatelessWidget {
+class GameOverOverlay extends StatefulWidget {
   const GameOverOverlay({super.key, required this.game});
   final KafilaGame game;
+
+  @override
+  State<GameOverOverlay> createState() => _GameOverOverlayState();
+}
+
+class _GameOverOverlayState extends State<GameOverOverlay> {
+  /// The restart button stays inert for a second so a panicked tap at the
+  /// moment of death can't land on a freshly shown ad or skip the screen.
+  bool _restartReady = false;
+
+  KafilaGame get game => widget.game;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 1), () {
+      if (mounted) setState(() => _restartReady = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +111,18 @@ class GameOverOverlay extends StatelessWidget {
           else
             Text('Best  ${game.best}', style: fredoka(18, color: _muted)),
           const SizedBox(height: 30),
-          _PlayButton(label: 'RUN AGAIN', onTap: game.startGame),
+          if (game.canContinue) ...[
+            _PlayButton(
+              label: 'CONTINUE  ▶ AD',
+              color: _teal,
+              onTap: game.continueRun,
+            ),
+            const SizedBox(height: 14),
+          ],
+          _PlayButton(
+            label: 'RUN AGAIN',
+            onTap: _restartReady ? game.restartFromGameOver : null,
+          ),
           const _GamesButtons(),
         ],
       ),
@@ -215,9 +255,10 @@ class _Scrim extends StatelessWidget {
 }
 
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.label, required this.onTap});
+  const _PlayButton({required this.label, required this.onTap, this.color = _orange});
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Color color;
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -226,10 +267,10 @@ class _PlayButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: onTap,
         style: ElevatedButton.styleFrom(
-          backgroundColor: _orange,
+          backgroundColor: color,
           foregroundColor: Colors.white,
           elevation: 6,
-          shadowColor: _orange.withValues(alpha: 0.5),
+          shadowColor: color.withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(31)),
         ),
         child: Text(label, style: fredoka(24, weight: 700, color: Colors.white)),
@@ -260,6 +301,54 @@ class _GamesButtons extends StatelessWidget {
             child: Text('ACHIEVEMENTS', style: fredoka(14, weight: 600, color: _teal)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Adaptive banner shown on the main menu only; mounted solely by StartOverlay,
+/// so it is disposed the moment a run starts and never appears in play.
+class _MenuBanner extends StatefulWidget {
+  const _MenuBanner();
+  @override
+  State<_MenuBanner> createState() => _MenuBannerState();
+}
+
+class _MenuBannerState extends State<_MenuBanner> {
+  BannerAd? _ad;
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested) return;
+    _requested = true;
+    final width = MediaQuery.sizeOf(context).width.truncate();
+    Ads.instance.loadBanner(width).then((ad) {
+      if (!mounted) {
+        ad?.dispose();
+      } else if (ad != null) {
+        setState(() => _ad = ad);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ad?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ad = _ad;
+    if (ad == null) return const SizedBox.shrink();
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        width: ad.size.width.toDouble(),
+        height: ad.size.height.toDouble(),
+        child: AdWidget(ad: ad),
       ),
     );
   }
