@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/ads.dart';
+import '../services/interstitial_policy.dart';
 import '../services/play_games.dart';
 import 'sprites.dart';
 
@@ -20,6 +22,8 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
 
   static const int laneCount = 3;
   static const String bestKey = 'best_score';
+  static const String sessionsKey = 'session_count';
+  static const double invulnerableSeconds = 3;
   static const int _baseFollowers = 3;
   static const int _maxFollowers = 7;
 
@@ -37,6 +41,23 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
   bool newBest = false;
   bool running = false;
   bool _over = false;
+
+  // --- ads ---
+  static const InterstitialPolicy interstitialPolicy = InterstitialPolicy();
+  int sessionNumber = 1;
+  int _deaths = 0;
+  double _runSeconds = 0;
+  bool _continueUsed = false;
+  bool _deathCounted = false;
+
+  /// Seconds of post-continue invulnerability left.
+  double invulnerable = 0;
+
+  /// True while a rewarded ad is on screen, so the game can't be restarted.
+  bool adBusy = false;
+
+  /// Rewarded "continue" is offered once per run, and only if an ad is loaded.
+  bool get canContinue => _over && !_continueUsed && Ads.instance.rewardedReady;
 
   /// Seconds of screen shake left after a crash.
   double _shake = 0;
@@ -127,6 +148,10 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     newBest = false;
     _over = false;
     _shake = 0;
+    _runSeconds = 0;
+    _continueUsed = false;
+    _deathCounted = false;
+    invulnerable = 0;
     runner.resetTo(1);
     _setFollowers(_baseFollowers);
     running = true;
@@ -140,8 +165,12 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     _over = true;
     _shake = 0.35;
     final s = score.floor();
-    newBest = s > best;
-    if (newBest) {
+    if (!_deathCounted) {
+      _deathCounted = true;
+      _deaths++;
+    }
+    if (s > best) {
+      newBest = true;
       best = s;
       _prefs?.setInt(bestKey, best); // fire-and-forget; best stays in memory
     }
@@ -149,6 +178,55 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     _buzz(HapticFeedback.heavyImpact);
     overlays.remove('hud');
     overlays.add('gameover');
+  }
+
+  /// Restart from the game-over screen. Shows a game-over interstitial first
+  /// when the policy allows (every 3rd death, run > 30 s, not the first two
+  /// sessions, 60 s since the last full-screen ad).
+  Future<void> restartFromGameOver() async {
+    if (adBusy) return;
+    final due = interstitialPolicy.shouldShow(
+      deathCount: _deaths,
+      runSeconds: _runSeconds,
+      sessionNumber: sessionNumber,
+      now: DateTime.now(),
+      lastFullScreenAd: Ads.instance.lastFullScreenAd,
+    );
+    if (due) {
+      adBusy = true;
+      try {
+        await Ads.instance.showInterstitial();
+      } catch (_) {
+        // an ad failure must never block restarting
+      } finally {
+        adBusy = false;
+      }
+    }
+    startGame();
+  }
+
+  /// Rewarded "continue run": on reward, resume at the same score with a
+  /// short invulnerability window. Declining or a failed ad changes nothing.
+  Future<void> continueRun() async {
+    if (!canContinue || adBusy) return;
+    adBusy = true;
+    var earned = false;
+    try {
+      earned = await Ads.instance.showRewarded();
+    } catch (_) {
+      earned = false;
+    } finally {
+      adBusy = false;
+    }
+    if (!earned || !_over) return;
+    _continueUsed = true;
+    children.whereType<Obstacle>().toList().forEach(remove);
+    _spawnTimer = 1.2;
+    invulnerable = invulnerableSeconds;
+    _over = false;
+    running = true;
+    overlays.remove('gameover');
+    if (!overlays.isActive('hud')) overlays.add('hud');
   }
 
   @override
@@ -164,6 +242,8 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     try {
       _prefs = await SharedPreferences.getInstance();
       best = _prefs!.getInt(bestKey) ?? 0;
+      sessionNumber = (_prefs!.getInt(sessionsKey) ?? 0) + 1;
+      _prefs!.setInt(sessionsKey, sessionNumber);
     } catch (_) {
       // storage unavailable — play on with an in-memory best
     }
@@ -175,6 +255,8 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     if (_shake > 0) _shake = max(0, _shake - dt);
     if (!running) return;
 
+    _runSeconds += dt;
+    if (invulnerable > 0) invulnerable = max(0, invulnerable - dt);
     score += dt * 10;
     speed = min(_maxSpeed, speed + size.y * 0.012 * dt);
     _setFollowers(min(_maxFollowers, _baseFollowers + score ~/ 150));
@@ -383,6 +465,8 @@ class Runner extends PositionComponent with HasGameReference<KafilaGame> {
   @override
   void render(Canvas canvas) {
     // Drawn in game coordinates; undo the component's own transform.
+    // Blink while invulnerable after a rewarded continue.
+    if (game.invulnerable > 0 && (game.invulnerable * 10).floor().isOdd) return;
     canvas.save();
     canvas.translate(-position.x + size.x * anchor.x, -position.y + size.y * anchor.y);
     drawMarcher(canvas, Offset(position.x, position.y), game.figureHeight,
@@ -457,6 +541,7 @@ class Obstacle extends PositionComponent with HasGameReference<KafilaGame> {
   }
 
   void _checkHit() {
+    if (game.invulnerable > 0) return;
     final r = game.runner;
     if (r.lane != lane) return;
     final dy = (position.y - r.position.y).abs();

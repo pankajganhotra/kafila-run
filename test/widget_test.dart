@@ -6,12 +6,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:kafila_run/game/kafila_game.dart';
 import 'package:kafila_run/main.dart';
+import 'package:kafila_run/services/ads.dart';
+import 'package:kafila_run/services/interstitial_policy.dart';
 import 'package:kafila_run/services/play_games.dart';
 
 class _FakePlayGames extends NoopPlayGames {
   final submitted = <int>[];
   @override
   Future<void> submitRun(int distance) async => submitted.add(distance);
+}
+
+class _FakeAds extends NoopAds {
+  _FakeAds({this.reward = true});
+  final bool reward;
+  bool ready = true;
+  int rewardedShown = 0;
+  @override
+  bool get rewardedReady => ready;
+  @override
+  Future<bool> showRewarded() async {
+    rewardedShown++;
+    ready = false;
+    return reward;
+  }
 }
 
 KafilaGame _headlessGame() {
@@ -82,5 +99,84 @@ void main() {
     game.gameOver();
     expect(fake.submitted, [321]);
     PlayGames.instance = NoopPlayGames();
+  });
+
+  group('interstitial policy', () {
+    const p = InterstitialPolicy();
+    final now = DateTime(2026, 1, 1, 12);
+    bool ok({int deaths = 3, double secs = 40, int session = 3, DateTime? last}) =>
+        p.shouldShow(
+            deathCount: deaths,
+            runSeconds: secs,
+            sessionNumber: session,
+            now: now,
+            lastFullScreenAd: last);
+
+    test('shows on every 3rd death only', () {
+      expect(ok(deaths: 3), isTrue);
+      expect(ok(deaths: 6), isTrue);
+      expect(ok(deaths: 1), isFalse);
+      expect(ok(deaths: 2), isFalse);
+      expect(ok(deaths: 4), isFalse);
+    });
+    test('needs a run longer than 30 s', () {
+      expect(ok(secs: 30), isFalse);
+      expect(ok(secs: 31), isTrue);
+    });
+    test('never in the first two sessions', () {
+      expect(ok(session: 1), isFalse);
+      expect(ok(session: 2), isFalse);
+      expect(ok(session: 3), isTrue);
+    });
+    test('60 s minimum gap after any full-screen ad', () {
+      expect(ok(last: now.subtract(const Duration(seconds: 59))), isFalse);
+      expect(ok(last: now.subtract(const Duration(seconds: 60))), isTrue);
+    });
+  });
+
+  group('rewarded continue', () {
+    tearDown(() => Ads.instance = NoopAds());
+
+    test('resumes with invulnerability, once per run', () async {
+      final ads = _FakeAds();
+      Ads.instance = ads;
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.score = 50;
+      game.gameOver();
+      expect(game.canContinue, isTrue);
+
+      await game.continueRun();
+      expect(game.running, isTrue);
+      expect(game.invulnerable, KafilaGame.invulnerableSeconds);
+      expect(game.score, 50);
+
+      game.gameOver();
+      ads.ready = true; // even with another ad loaded
+      expect(game.canContinue, isFalse);
+      await game.continueRun();
+      expect(ads.rewardedShown, 1);
+      expect(game.running, isFalse);
+    });
+
+    test('skipped ad leaves the game over', () async {
+      Ads.instance = _FakeAds(reward: false);
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.gameOver();
+      await game.continueRun();
+      expect(game.running, isFalse);
+    });
+
+    test('not offered when no ad is loaded', () async {
+      Ads.instance = _FakeAds()..ready = false;
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.gameOver();
+      expect(game.canContinue, isFalse);
+    });
   });
 }
