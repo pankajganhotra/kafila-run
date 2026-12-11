@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use -- flutter/material.dart deprecated in newest Flutter; migrate to material_ui separately
 import 'dart:math';
 
 import 'package:flame/components.dart';

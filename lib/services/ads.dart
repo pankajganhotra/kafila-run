@@ -197,7 +197,7 @@ class AdMobAds extends Ads {
         ),
       );
       await banner.load();
-      return loaded.future.timeout(const Duration(seconds: 15), onTimeout: () {
+      return await loaded.future.timeout(const Duration(seconds: 15), onTimeout: () {
         banner.dispose();
         return null;
       });
