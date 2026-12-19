@@ -172,6 +172,13 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     if (p != null) PlayGames.instance.submitRun(p);
   }
 
+  @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    super.lifecycleStateChange(state);
+    // Leaving the app on the game-over screen must not lose the held score.
+    if (state != AppLifecycleState.resumed) _flushSubmit();
+  }
+
   void gameOver() {
     running = false;
     _over = true;

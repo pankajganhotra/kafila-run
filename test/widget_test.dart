@@ -179,6 +179,21 @@ void main() {
       PlayGames.instance = NoopPlayGames();
     });
 
+    test('held score is submitted when the app is paused on game over', () async {
+      final fake = _FakePlayGames();
+      PlayGames.instance = fake;
+      Ads.instance = _FakeAds();
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.score = 60;
+      game.gameOver();
+      expect(fake.submitted, isEmpty);
+      game.lifecycleStateChange(AppLifecycleState.paused);
+      expect(fake.submitted, [60]);
+      PlayGames.instance = NoopPlayGames();
+    });
+
     test('declined continue is submitted on restart', () async {
       final fake = _FakePlayGames();
       PlayGames.instance = fake;
