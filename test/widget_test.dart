@@ -162,6 +162,37 @@ void main() {
       expect(game.running, isFalse);
     });
 
+    test('a continued run is submitted to Play Games once, with its final score', () async {
+      final fake = _FakePlayGames();
+      PlayGames.instance = fake;
+      Ads.instance = _FakeAds();
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.score = 50;
+      game.gameOver();
+      expect(fake.submitted, isEmpty); // held while the continue offer is open
+      await game.continueRun();
+      game.score = 80;
+      game.gameOver();
+      expect(fake.submitted, [80]);
+      PlayGames.instance = NoopPlayGames();
+    });
+
+    test('declined continue is submitted on restart', () async {
+      final fake = _FakePlayGames();
+      PlayGames.instance = fake;
+      Ads.instance = _FakeAds();
+      final game = _headlessGame();
+      await game.onLoad();
+      game.startGame();
+      game.score = 40;
+      game.gameOver();
+      game.startGame();
+      expect(fake.submitted, [40]);
+      PlayGames.instance = NoopPlayGames();
+    });
+
     test('skipped ad leaves the game over', () async {
       Ads.instance = _FakeAds(reward: false);
       final game = _headlessGame();

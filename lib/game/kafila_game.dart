@@ -51,6 +51,10 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
   bool _continueUsed = false;
   bool _deathCounted = false;
 
+  /// Score of a finished run whose Play Games submit waits on the continue offer,
+  /// so a continued run is submitted once (with its final score), not twice.
+  int? _pendingSubmit;
+
   /// Seconds of post-continue invulnerability left.
   double invulnerable = 0;
 
@@ -151,6 +155,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     _shake = 0;
     _runSeconds = 0;
     _continueUsed = false;
+    _flushSubmit();
     _deathCounted = false;
     invulnerable = 0;
     runner.resetTo(1);
@@ -159,6 +164,12 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     overlays.remove('start');
     overlays.remove('gameover');
     if (!overlays.isActive('hud')) overlays.add('hud');
+  }
+
+  void _flushSubmit() {
+    final p = _pendingSubmit;
+    _pendingSubmit = null;
+    if (p != null) PlayGames.instance.submitRun(p);
   }
 
   void gameOver() {
@@ -175,7 +186,12 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
       best = s;
       _prefs?.setInt(bestKey, best); // fire-and-forget; best stays in memory
     }
-    PlayGames.instance.submitRun(s); // fire-and-forget; never blocks play
+    if (canContinue) {
+      _pendingSubmit = s; // submitted on restart, or replaced if they continue
+    } else {
+      _pendingSubmit = null;
+      PlayGames.instance.submitRun(s); // fire-and-forget; never blocks play
+    }
     _buzz(HapticFeedback.heavyImpact);
     overlays.remove('hud');
     overlays.add('gameover');
@@ -221,6 +237,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     }
     if (!earned || !_over) return;
     _continueUsed = true;
+    _pendingSubmit = null;
     children.whereType<Obstacle>().toList().forEach(remove);
     _spawnTimer = 1.2;
     invulnerable = invulnerableSeconds;
