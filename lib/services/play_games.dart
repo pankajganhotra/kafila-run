@@ -7,7 +7,7 @@ import 'play_games_ids.dart';
 /// call swallows failure, so the game stays fully playable offline and signed
 /// out. Swap [PlayGames.instance] in tests.
 abstract class PlayGames {
-  static PlayGames instance = PlayGamesIds.configured
+  static PlayGames instance = PlayGamesIds.configured && !kIsWeb
       ? _GamesServicesPlayGames()
       : NoopPlayGames();
 

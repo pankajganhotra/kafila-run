@@ -1,0 +1,20 @@
+# Web version (non-game apps only): build Flutter web and deploy to Vercel via tvc-core's reusable workflow.
+# main only -> production (app.kafila-run.thevibecoder.co.in). No PR previews (Vercel deploy budget).
+name: Web
+
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**']
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  web:
+    uses: pankajganhotra/tvc-core/.github/workflows/flutter-web-deploy.yml@main
+    with:
+      working-directory: .
+      vercel-project-id: prj_ldTYYcr078Yy3slAwUtI8stwwC0D
+    secrets: inherit

@@ -285,7 +285,7 @@ class _GamesButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!PlayGamesIds.configured) return const SizedBox.shrink();
+    if (!PlayGamesIds.configured || kIsWeb) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Row(
