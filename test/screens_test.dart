@@ -30,6 +30,9 @@ class _Billing implements Billing {
 void main() {
   final key = GlobalKey();
   Future<void> shot(WidgetTester t, String name) async {
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
     await t.runAsync(() async {
       final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final img = await b.toImage(pixelRatio: 2);
@@ -43,6 +46,9 @@ void main() {
     final font = FontLoader('Fredoka')
       ..addFont(rootBundle.load('assets/fonts/Fredoka.ttf'));
     await font.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
     t.view.physicalSize = const Size(780, 1688);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
