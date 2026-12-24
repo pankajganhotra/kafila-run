@@ -37,7 +37,7 @@ flutter build appbundle --release
 ```
 
 ## Step 4 — Play Console
-- Create app → package `in.co.thevibecoder.kafilarun` (already done).
+- Create app → package `in.co.thevibecoder.kafilarun` (not yet created).
 - **Internal testing track** first → upload the AAB → test on your device.
 - Store listing: title, short + full description, 2+ phone screenshots, 512×512 icon, 1024×500 feature graphic.
 - Content rating questionnaire, data-safety form, target audience.
