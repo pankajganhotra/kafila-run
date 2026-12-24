@@ -38,6 +38,8 @@ dependencies:
   shared_preferences: ^2.5.5
   games_services: ^4.0.0
   google_mobile_ads: ^7.0.0
+  in_app_purchase: ^3.3.2
+  in_app_purchase_android: ^0.5.5
 
 dev_dependencies:
   flutter_test:

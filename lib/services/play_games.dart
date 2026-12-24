@@ -13,6 +13,9 @@ abstract class PlayGames {
 
   bool get signedIn;
   Future<void> signIn();
+
+  /// Play Games display name when signed in, else null. Stays on the phone.
+  Future<String?> playerName();
   Future<void> submitRun(int distance);
   Future<void> showLeaderboard();
   Future<void> showAchievements();
@@ -23,6 +26,8 @@ class NoopPlayGames extends PlayGames {
   bool get signedIn => false;
   @override
   Future<void> signIn() async {}
+  @override
+  Future<String?> playerName() async => null;
   @override
   Future<void> submitRun(int distance) async {}
   @override
@@ -45,6 +50,16 @@ class _GamesServicesPlayGames extends PlayGames {
     } catch (e) {
       debugPrint('Play Games sign-in failed: $e');
       _signedIn = false;
+    }
+  }
+
+  @override
+  Future<String?> playerName() async {
+    if (!_signedIn) return null;
+    try {
+      return await GamesServices.getPlayerName();
+    } catch (_) {
+      return null;
     }
   }
 
