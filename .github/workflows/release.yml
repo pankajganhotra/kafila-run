@@ -19,7 +19,7 @@ jobs:
   android:
     uses: pankajganhotra/tvc-core/.github/workflows/android-release.yml@main  # switch to @main once merged
     with:
-      package-name: com.kafilarun.game
+      package-name: in.co.thevibecoder.kafilarun
       framework: flutter
       track: ${{ inputs.track || 'internal' }}
       release-notes: ${{ inputs.notes || github.ref_name }}

@@ -13,7 +13,7 @@ flutter test
 
 ## Android release (Google Play)
 
-Application ID: `com.kafilarun.game` — permanent once uploaded, do not change.
+Application ID: `in.co.thevibecoder.kafilarun` — permanent once uploaded, do not change.
 
 1. Create an upload keystore once and keep it (and its passwords) safe outside the repo:
 
