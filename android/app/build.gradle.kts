@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         // Permanent once uploaded to Play — do not change.
-        applicationId = "com.kafilarun.game"
+        applicationId = "in.co.thevibecoder.kafilarun"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
