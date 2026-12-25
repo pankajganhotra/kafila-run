@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use -- flutter/material.dart deprecated in newest Flutter; migrate to material_ui separately
 import 'package:flutter/material.dart';
 
+import '../brand.dart';
 import '../services/play_games.dart';
 import '../services/play_games_ids.dart';
 import '../services/player.dart';
@@ -225,7 +226,7 @@ class _PremiumSheet extends StatelessWidget {
         final p = Premium.instance;
         final price = p.price;
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Kafila Run Premium', style: fredoka(28, weight: 700)),
+          Text('$appName Premium', style: fredoka(28, weight: 700)),
           const SizedBox(height: 14),
           for (final t in const [
             'No banner ad on the menu',

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../brand.dart';
 import '../game/kafila_game.dart';
 import '../services/ads.dart';
 import '../services/play_games.dart';
@@ -47,7 +48,7 @@ class StartOverlay extends StatelessWidget {
             child: Image.asset('assets/icon/icon.png', width: 88, height: 88),
           ),
           const SizedBox(height: 16),
-          Text('KAFILA RUN', style: fredoka(44, weight: 700)),
+          Text(appName.toUpperCase(), style: fredoka(44, weight: 700)),
           const SizedBox(height: 6),
           Text('Dodge the line. Keep the march going.',
               textAlign: TextAlign.center, style: fredoka(17, weight: 400, color: _muted)),

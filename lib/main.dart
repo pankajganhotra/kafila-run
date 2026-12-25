@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flame/game.dart';
 
+import 'brand.dart';
 import 'game/kafila_game.dart';
 import 'services/ads.dart';
 import 'services/purchases.dart';
@@ -28,7 +29,7 @@ class KafilaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Kafila Run',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: const Color(0xFFE85D04), useMaterial3: true),
       home: Scaffold(
