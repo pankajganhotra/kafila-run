@@ -525,7 +525,7 @@ class Runner extends PositionComponent with HasGameReference<KafilaGame> {
   }
 }
 
-/// A marcher trailing the leader. Purely visual; the kafila grows with score.
+/// A marcher trailing the leader. Purely visual; the caravan grows with score.
 class Follower extends PositionComponent with HasGameReference<KafilaGame> {
   // Lower on screen means nearer the viewer, so later followers draw on top.
   Follower(this.index, this.skinIndex) : super(priority: 6 + index);
