@@ -1,4 +1,4 @@
-# Kafila Run
+# Caravan Dash
 
 An original 3-lane endless runner built with Flutter + Flame. Swipe left/right
 to change lanes, swipe up to jump over low barricades.
@@ -13,7 +13,7 @@ flutter test
 
 ## Android release (Google Play)
 
-Application ID: `com.kafilarun.game` — permanent once uploaded, do not change.
+Application ID: `in.co.thevibecoder.kafilarun` — permanent once uploaded, do not change.
 
 1. Create an upload keystore once and keep it (and its passwords) safe outside the repo:
 

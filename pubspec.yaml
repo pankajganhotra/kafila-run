@@ -1,5 +1,5 @@
 name: kafila_run
-description: "Kafila Run — an original 3-lane endless runner."
+description: "Caravan Dash — an original 3-lane endless runner."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -38,6 +38,8 @@ dependencies:
   shared_preferences: ^2.5.5
   games_services: ^4.0.0
   google_mobile_ads: ^7.0.0
+  in_app_purchase: ^3.3.2
+  in_app_purchase_android: ^0.5.5
   gma_mediation_meta: 1.5.1
 
 dev_dependencies:

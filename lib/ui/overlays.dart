@@ -2,10 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
+import '../brand.dart';
 import '../game/kafila_game.dart';
 import '../services/ads.dart';
 import '../services/play_games.dart';
 import '../services/play_games_ids.dart';
+import '../services/purchases.dart';
+import 'menu_extras.dart';
 
 const _orange = Color(0xFFEE7205);
 const _teal = Color(0xFF5CC2B5);
@@ -45,7 +48,7 @@ class StartOverlay extends StatelessWidget {
             child: Image.asset('assets/icon/icon.png', width: 88, height: 88),
           ),
           const SizedBox(height: 16),
-          Text('KAFILA RUN', style: fredoka(44, weight: 700)),
+          Text(appName.toUpperCase(), style: fredoka(44, weight: 700)),
           const SizedBox(height: 6),
           Text('Dodge the line. Keep the march going.',
               textAlign: TextAlign.center, style: fredoka(17, weight: 400, color: _muted)),
@@ -53,10 +56,14 @@ class StartOverlay extends StatelessWidget {
             const SizedBox(height: 10),
             Text('Best  ${game.best}', style: fredoka(16, weight: 600, color: _orange)),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: 18),
+          const StreakStrip(),
+          const SizedBox(height: 18),
           const _HowToCard(),
           const SizedBox(height: 26),
           _PlayButton(label: 'START', onTap: game.startGame),
+          const SizedBox(height: 6),
+          const MenuLinks(),
           const _GamesButtons(),
         ],
       ),
@@ -321,11 +328,11 @@ class _MenuBannerState extends State<_MenuBanner> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_requested) return;
+    if (_requested || Premium.instance.owned) return;
     _requested = true;
     final width = MediaQuery.sizeOf(context).width.truncate();
     Ads.instance.loadBanner(width).then((ad) {
-      if (!mounted) {
+      if (!mounted || Premium.instance.owned) {
         ad?.dispose();
       } else if (ad != null) {
         setState(() => _ad = ad);
@@ -341,15 +348,20 @@ class _MenuBannerState extends State<_MenuBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final ad = _ad;
-    if (ad == null) return const SizedBox.shrink();
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-        width: ad.size.width.toDouble(),
-        height: ad.size.height.toDouble(),
-        child: AdWidget(ad: ad),
-      ),
+    return ListenableBuilder(
+      listenable: Premium.instance,
+      builder: (context, _) {
+        final ad = _ad;
+        if (ad == null || Premium.instance.owned) return const SizedBox.shrink();
+        return SafeArea(
+          top: false,
+          child: SizedBox(
+            width: ad.size.width.toDouble(),
+            height: ad.size.height.toDouble(),
+            child: AdWidget(ad: ad),
+          ),
+        );
+      },
     );
   }
 }

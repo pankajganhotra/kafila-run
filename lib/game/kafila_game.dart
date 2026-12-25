@@ -11,6 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ads.dart';
 import '../services/interstitial_policy.dart';
 import '../services/play_games.dart';
+import '../services/player.dart';
+import '../services/purchases.dart';
+import '../services/streak.dart';
 import 'sprites.dart';
 
 /// Kafila Run — an original 3-lane endless runner.
@@ -57,6 +60,9 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
 
   /// Seconds of post-continue invulnerability left.
   double invulnerable = 0;
+
+  /// Extra followers from a daily streak; set when a run starts.
+  int _bonusFollowers = 0;
 
   /// True while a rewarded ad is on screen, so the game can't be restarted.
   bool adBusy = false;
@@ -159,11 +165,23 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     _deathCounted = false;
     invulnerable = 0;
     runner.resetTo(1);
-    _setFollowers(_baseFollowers);
+    final now = DateTime.now();
+    final streak = Streak.instance.state;
+    _bonusFollowers = streak.bonusFollowers(now);
+    _setFollowers(_baseFollowers + _bonusFollowers);
+    if (streak.openingShield(now)) invulnerable = invulnerableSeconds;
     running = true;
     overlays.remove('start');
     overlays.remove('gameover');
     if (!overlays.isActive('hud')) overlays.add('hud');
+  }
+
+  /// Makes the next restart eligible for a game-over interstitial.
+  @visibleForTesting
+  void armInterstitialForTest() {
+    sessionNumber = 5;
+    _deaths = 3;
+    _runSeconds = 40;
   }
 
   void _flushSubmit() {
@@ -177,6 +195,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     super.lifecycleStateChange(state);
     // Leaving the app on the game-over screen must not lose the held score.
     if (state != AppLifecycleState.resumed) _flushSubmit();
+    if (state == AppLifecycleState.resumed) Premium.instance.sync();
   }
 
   void gameOver() {
@@ -199,6 +218,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
       _pendingSubmit = null;
       PlayGames.instance.submitRun(s); // fire-and-forget; never blocks play
     }
+    Streak.instance.recordRound();
     _buzz(HapticFeedback.heavyImpact);
     overlays.remove('hud');
     overlays.add('gameover');
@@ -209,7 +229,8 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
   /// sessions, 60 s since the last full-screen ad).
   Future<void> restartFromGameOver() async {
     if (adBusy) return;
-    final due = interstitialPolicy.shouldShow(
+    final due = !Premium.instance.owned &&
+        interstitialPolicy.shouldShow(
       deathCount: _deaths,
       runSeconds: _runSeconds,
       sessionNumber: sessionNumber,
@@ -263,15 +284,19 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     runner = Runner();
     add(runner);
     _setFollowers(_baseFollowers);
-    PlayGames.instance.signIn(); // silent, optional
     try {
       _prefs = await SharedPreferences.getInstance();
+      await Streak.instance.load(_prefs);
+      await Player.instance.load(_prefs);
       best = _prefs!.getInt(bestKey) ?? 0;
       sessionNumber = (_prefs!.getInt(sessionsKey) ?? 0) + 1;
       _prefs!.setInt(sessionsKey, sessionNumber);
     } catch (_) {
       // storage unavailable — play on with an in-memory best
     }
+    // Silent and optional; a Play Games name only seeds an empty player name.
+    PlayGames.instance.signIn().then((_) async =>
+        Player.instance.adoptPlayGamesName(await PlayGames.instance.playerName()));
   }
 
   @override
@@ -284,7 +309,7 @@ class KafilaGame extends FlameGame with DragCallbacks, TapCallbacks {
     if (invulnerable > 0) invulnerable = max(0, invulnerable - dt);
     score += dt * 10;
     speed = min(_maxSpeed, speed + size.y * 0.012 * dt);
-    _setFollowers(min(_maxFollowers, _baseFollowers + score ~/ 150));
+    _setFollowers(min(_maxFollowers, _baseFollowers + _bonusFollowers + score ~/ 150));
 
     _spawnTimer -= dt;
     if (_spawnTimer <= 0) {
@@ -500,7 +525,7 @@ class Runner extends PositionComponent with HasGameReference<KafilaGame> {
   }
 }
 
-/// A marcher trailing the leader. Purely visual; the kafila grows with score.
+/// A marcher trailing the leader. Purely visual; the caravan grows with score.
 class Follower extends PositionComponent with HasGameReference<KafilaGame> {
   // Lower on screen means nearer the viewer, so later followers draw on top.
   Follower(this.index, this.skinIndex) : super(priority: 6 + index);

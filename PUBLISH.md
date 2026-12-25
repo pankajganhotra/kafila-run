@@ -1,9 +1,9 @@
-# Kafila Run — Play Store Publish Guide
+# Caravan Dash — Play Store Publish Guide
 
 What's done in code (this branch):
 - Release signing config wired — reads `android/key.properties` (gitignored), falls back to debug if absent.
 - Release build hardened: `isMinifyEnabled`, `isShrinkResources`, ProGuard keep-rules for Flutter.
-- App display name = "Kafila Run"; applicationId `com.kafilarun.game` (permanent — app exists in Play Console).
+- App display name = "Caravan Dash"; applicationId `in.co.thevibecoder.kafilarun` (permanent — app exists in Play Console).
 
 ## What I CANNOT do for you (human-only)
 1. **Play Console account** — $25 one-time, your Google login. https://play.google.com/console
@@ -15,7 +15,7 @@ What's done in code (this branch):
 ## Step 1 — Generate upload keystore (you run this)
 ```
 keytool -genkeypair -v -keystore ~/kafila-upload.jks -keyalg RSA -keysize 2048 \
-  -validity 10000 -alias upload -dname "CN=Kafila Run, O=Kafila Run, C=IN"
+  -validity 10000 -alias upload -dname "CN=Caravan Dash, O=Caravan Dash, C=IN"
 ```
 Pick a strong password, **save it in a password manager** (lost upload key = Play App Signing reset, slow).
 
@@ -37,7 +37,7 @@ flutter build appbundle --release
 ```
 
 ## Step 4 — Play Console
-- Create app → package `com.kafilarun.game` (already done).
+- Create app → package `in.co.thevibecoder.kafilarun` (not yet created).
 - **Internal testing track** first → upload the AAB → test on your device.
 - Store listing: title, short + full description, 2+ phone screenshots, 512×512 icon, 1024×500 feature graphic.
 - Content rating questionnaire, data-safety form, target audience.
