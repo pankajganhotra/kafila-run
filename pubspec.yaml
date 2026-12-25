@@ -40,6 +40,7 @@ dependencies:
   google_mobile_ads: ^7.0.0
   in_app_purchase: ^3.3.2
   in_app_purchase_android: ^0.5.5
+  gma_mediation_meta: 1.5.1
 
 dev_dependencies:
   flutter_test:
